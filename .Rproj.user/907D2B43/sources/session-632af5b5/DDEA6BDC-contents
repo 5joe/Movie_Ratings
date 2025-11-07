@@ -1,0 +1,87 @@
+---
+title: "Real-Estate Dashboard"
+output: 
+  flexdashboard::flex_dashboard:
+    orientation: rows
+    vertical_layout: fill
+runtime: shiny
+---
+
+```{r setup, include=FALSE}
+library(flexdashboard)
+library(shiny)
+#CORE
+library(tidyverse)#tidyr and dplyr
+library(tidyquant)
+
+#important
+library(ggplot2)
+library(plotly)
+
+
+
+```
+
+```{r}
+dataset <- read.csv(file = "real estate.csv", header = TRUE, sep = ",", stringsAsFactors = FALSE)
+
+dataset <- dataset %>%
+  mutate(Property.Type = ifelse(Property.Type == '' | is.na(Property.Type), 'other', Property.Type))%>%
+  mutate(Residential.Type = ifelse(Residential.Type == '' | is.na(Residential.Type), 'other', Residential.Type))
+
+
+```
+
+
+Column {.sidebar}
+-----------------------------------------------------------------------
+
+### Chart A
+```{r}
+checkboxGroupInput(
+    inputId = "property_type",
+    label = "Property Type",
+    choices = unique(dataset$Property.Type),
+    selected = unique(dataset$Property.Type)
+    
+
+)
+```
+
+
+```{r}
+
+```
+
+Row {data-height=500}
+-----------------------------------------------------------------------
+
+### Chart B
+
+```{r}
+ggplot(data = dataset, aes(x = Town))+
+    geom_bar(
+        binwidth = 10,
+        aes(fill = Town)
+    )
+unique(dataset$Town)
+```
+
+
+Row {data-height=500}
+-----------------------------------------------------------------------
+
+### Chart C
+
+```{r}
+
+```
+### Chart C2
+```{r}
+
+```
+
+
+
+
+

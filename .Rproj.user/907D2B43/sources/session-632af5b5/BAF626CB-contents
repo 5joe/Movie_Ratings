@@ -1,0 +1,94 @@
+movies <- read.csv("Movie-Ratings.csv",header = TRUE, sep = ",", stringsAsFactors = FALSE)
+
+colnames(movies) <- c("Film", "Genre", "CriticsRating", "AudienceRating", "BudgetMillion", "Year")
+View(movies)
+unique(movies$Year)
+str(movies)
+
+library(tidyverse)
+ggplot(data = movies, aes(x= Year))+
+    geom_density(
+        aes(fill= Genre)
+    )
+
+ggplot(data = movies, aes(x= Year))+
+    geom_bar(
+        aes(fill= "white"),
+        colour="black"
+    )+
+    facet_grid(.~Genre)
+
+ggplot(data = movies, aes(x= Year))+
+    geom_histogram(
+        binwidth = 1,
+        fill= "white",
+        colour="black"
+    )+
+    facet_grid(.~Genre)
+ 
+
+
+
+movies_tbl1 <- as_tibble(as.data.frame(movies))
+movies_tbl2 <- movies_tbl1%>%
+    group_by(Genre)%>%
+    summarise(total_genre_budget = sum(BudgetMillion))
+
+
+ggplot(data = movies_tbl2, aes(x= total_genre_budget))+
+    geom_histogram(
+        binwidth = 1500,
+        aes(fill= "Genre"),
+        colour="black"
+    )
+
+
+library(ggplot2)
+
+# Sample Data
+data <- data.frame(
+    category = c("A", "B", "C", "D"),
+    value = c(40, 30, 20, 10)
+)
+
+library(ggplot2)
+
+# Sample Data
+data <- data.frame(
+    category = c("A", "B", "C", "D"),
+    value = c(40, 30, 20, 10)
+)
+
+# Create Donut Chart
+ggplot(data, aes(x = 2, y = value, fill = category)) + 
+    geom_bar(stat = "identity", width = 1, color = "white") +
+    coord_polar("y", start = 0) +
+    theme_void() + 
+    xlim(0.5, 2.5) +  # This properly adjusts the x-axis to create the hole
+    theme(legend.position = "right") +
+    geom_text(aes(label = paste0(value, "%")), position = position_stack(vjust = 0.5))  # Adds labels
+
+movies_tbl1 <- as_tibble(as.data.frame(movies))
+movies_tbl2 <- movies_tbl1%>%
+    group_by(Genre)%>%
+    summarise(total_genre_budget = sum(BudgetMillion))%>%
+    ungroup()%>%
+    mutate(Total_budget = sum(total_genre_budget))%>%
+    mutate(budget_ratio = total_genre_budget/Total_budget)%>%
+    mutate(budget_percentage = budget_ratio* 100)
+
+data1 <- data.frame(
+    category = unique(movies_tbl2$Genre),
+    value = unique(movies_tbl2$budget_percentage)
+)
+ggplot(data1, aes(x = 2, y = value, fill = category)) + 
+    geom_bar(stat = "identity", width = 1, color = "black") +
+    coord_polar("y", start = 0) +
+    theme_void() + 
+    xlim(0.5, 2.5) +  # This properly adjusts the x-axis to create the hole
+    theme(legend.position = "right") +
+    geom_text(aes(label = sprintf("%.1f%%", value)), position = position_stack(vjust = 0.5))  # Adds labels with one decimal place
+
+
+
+

@@ -1,0 +1,260 @@
+---
+title: "MOVIE DASHBOARD"
+output: 
+  flexdashboard::flex_dashboard:
+    orientation: rows
+    vertical_layout: fill
+    theme: 
+      version: 4
+      bootswatch: minty
+runtime: shiny
+---
+
+
+```{r setup, include=FALSE}
+library(flexdashboard)
+library(bslib)  # Ensures Bootswatch themes work properly
+library(tidyverse)
+library(tidyquant)
+library(DT)
+library(shiny)
+library(shinyWidgets)
+library(shinyjs)
+
+```
+
+```{r}
+movies <- read.csv("Movie-Ratings.csv",header = TRUE, sep = ",", stringsAsFactors = FALSE)
+
+colnames(movies) <- c("Film", "Genre", "CriticsRating", "AudienceRating", "BudgetMillion", "Year")
+
+
+```
+
+Movie Charts
+=======================================================================
+
+Column {data-width=650}
+-----------------------------------------------------------------------
+
+### BUDGET FOR EACH GENRE
+
+```{r}
+ggplot(data = movies, aes(x= BudgetMillion))+
+    geom_histogram(aes(fill = Genre), colour= "black", binwidth = 10) +
+    theme_minimal() +  # Use minimal theme
+    theme(
+        axis.title.x = element_text(colour = "navyblue", size = 15),
+        axis.title.y = element_text(colour = "navyblue", size = 15),
+        legend.position = "right"
+    ) +
+    labs(y = "Number of movies")
+```
+
+### Another figure
+
+```{r}
+ggplot(data = movies, aes(x=CriticsRating))+
+    geom_histogram(
+        binwidth = 10,
+        fill="pink",
+        colour="navyblue"
+    )+
+    theme_tq()+
+    theme(axis.title.x = element_text(size = 20),
+    axis.title.y = element_text(size = 20),
+    axis.text.x = element_text(size = 15),
+    axis.text.y = element_text(size = 15))
+```
+
+
+Column {data-width=350}
+-----------------------------------------------------------------------
+### Movies Rating
+
+```{r}
+##this part isnt reacti
+movies_tbl <- movies%>%
+    group_by(Genre)%>%
+    mutate(total_revenue = sum(BudgetMillion))%>%
+    ungroup()
+
+    ggplot(movies_tbl, aes(y = total_revenue))+
+        geom_histogram(
+         binwidth = 500,
+         aes(fill = Genre)
+        )+
+        labs(x="Total Number of Movies",y ="Total Revenue for Each Genre")+
+        theme(axis.title.x = element_text(size = 20),
+              axis.title.y = element_text(size = 20),
+              axis.text.x = element_text(size = 15),
+              axis.text.y = element_text(size = 15))
+    ####what if we decide to facet reactively, that would be cool
+    ####create the button thing that is reactive, with total movie, another with total revenue, then a thrird?!
+
+
+```
+
+### CRITICS RATING VS AUDIENCE RATING
+
+```{r}
+ggplot(movies, aes(x=CriticsRating, y= AudienceRating))+
+    geom_point(aes(size = BudgetMillion, colour = Genre), alpha = 0.8) +
+    theme_minimal() + 
+    theme(
+        legend.position = "right",
+        plot.title = element_text(hjust = 0.5, size = 16),
+        axis.title.x = element_text(size = 20),
+        axis.title.y = element_text(size = 20),
+        axis.text.x = element_text(size = 15),
+        axis.text.y = element_text(size = 15)
+    )
+
+    
+
+```
+
+Movie Charts
+================================================================================
+
+Column {.sidebar}
+--------------------------------------------------------------------------------
+
+
+```{r}
+useShinyjs(rmd = TRUE)##### VERY IMPORTANT WHEN USING SHINYJS
+
+shinyWidgets::pickerInput(
+  inputId = "check_box", 
+  label = "Movie By Genre", 
+  choices = unique(movies$Genre), 
+  selected = unique(movies$Genre),
+  options = pickerOptions(
+    actionsBox = TRUE, 
+    size = 10,
+    selectedTextFormat = "count > 3"
+  ), 
+  multiple = TRUE
+)
+
+#input filter by Year of release
+br()
+hr()
+br()
+
+actionButton(inputId = "apply", label = "Apply", icon = icon("play"))
+
+actionButton(inputId = "reset", label = "Reset", icon = icon("sync"))
+
+observeEvent(eventExpr = input$reset, handlerExpr = {
+    updatePickerInput(
+        session = session,
+        inputId = "check_box",
+        selected = unique(movies$Genre)
+    )
+})
+ shinyjs::delay(ms = 300, expr = {
+       shinyjs::click(id = "apply")
+  })
+ 
+ sidebar <- sidebarPanel(
+    div(class = "sidebar",
+        h3("Movie Filters"),
+        pickerInput(
+          inputId = "check_box", 
+          label = "Movie By Genre", 
+          choices = unique(movies$Genre), 
+          selected = unique(movies$Genre),
+          options = pickerOptions(actionsBox = TRUE, size = 10, selectedTextFormat = "count > 3"), 
+          multiple = TRUE
+        ),
+        br(),
+        actionButton(inputId = "apply", label = "Apply", icon = icon("play"), class = "btn"),
+        actionButton(inputId = "reset", label = "Reset", icon = icon("sync"), class = "btn")
+    )
+)
+
+
+```
+
+```{r}
+#reactive input for the table(movies)
+movies_tibble <- as_tibble(as.data.frame(movies))
+
+movies_table_tbl <- eventReactive(eventExpr = input$apply,
+                                  valueExpr = {
+                                      movies_tibble%>%
+                                          filter(Genre %in% input$check_box)
+                                  },
+                                  ignoreNULL = FALSE
+    
+)
+
+```
+
+column {data-width = 1000}
+---------------------------------------------------------------------------
+
+
+```{r}
+summary_table_tbl <- reactive({movies_table_tbl()%>%
+    summarise(
+        health_metric = unique(Film)%>% length(),
+        wealth_metric = sum(BudgetMillion))%>%
+    mutate(
+        health_metric = health_metric%>% scales::number(big.mark = ","),
+        wealth_metric = wealth_metric%>% scales::dollar(scale = 1e-1, accuracy = 0.1, suffix = "M")
+        )
+    })
+
+
+```
+
+
+### Health
+```{r}
+renderValueBox({
+
+    valueBox(
+             value   = summary_table_tbl()$health_metric,
+             caption = "Films",
+             icon    = "fa-heartbeat",
+             color   = "success")
+
+})
+
+```
+
+### Wealthy
+```{r}
+renderValueBox({
+
+    valueBox(
+             value   = summary_table_tbl()$wealth_metric,
+             caption = "Amount",
+             icon    = "fa-money-check-alt",
+             color   = "primary")
+
+})
+```
+column {date-width = 200}
+----------------------------------------------------------------------------
+
+```{r}
+renderDataTable(movies_table_tbl())
+
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
